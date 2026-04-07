@@ -1,6 +1,9 @@
-import { useCallback, useRef } from 'react';
-import { Audio, AVPlaybackStatus } from 'expo-av';
-import { PITCH_RATE } from '../constants/audio';
+import { useCallback, useEffect, useRef } from 'react';
+import { AudioContext } from 'react-native-audio-api';
+
+import { PITCH_RATE } from '@/constants/audio';
+
+const PLAYBACK_END_BUFFER_MS = 200;
 
 type UseAudioPlayerProps = {
   onPlaybackFinished: () => void;
@@ -8,54 +11,64 @@ type UseAudioPlayerProps = {
 
 export function useAudioPlayer({ onPlaybackFinished }: UseAudioPlayerProps) {
   const onFinishedRef = useRef(onPlaybackFinished);
-  onFinishedRef.current = onPlaybackFinished;
+  const contextRef = useRef<AudioContext | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasFinishedRef = useRef(false);
+
+  useEffect(() => {
+    onFinishedRef.current = onPlaybackFinished;
+  }, [onPlaybackFinished]);
+
+  const cleanup = useCallback(() => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    if (contextRef.current) {
+      contextRef.current.close().catch(() => {});
+      contextRef.current = null;
+    }
+  }, []);
 
   const finish = useCallback(() => {
     if (hasFinishedRef.current) return;
     hasFinishedRef.current = true;
+    cleanup();
     onFinishedRef.current();
-  }, []);
+  }, [cleanup]);
+
+  useEffect(() => {
+    return () => cleanup();
+  }, [cleanup]);
 
   const playRecording = useCallback(async (uri: string) => {
     hasFinishedRef.current = false;
+    cleanup();
 
     try {
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: false,
-        playsInSilentModeIOS: true,
-      });
+      const audioContext = new AudioContext();
+      contextRef.current = audioContext;
 
-      const { sound, status } = await Audio.Sound.createAsync(
-        { uri },
-        {
-          rate: PITCH_RATE,
-          shouldCorrectPitch: false,
-          shouldPlay: true,
-        },
-      );
+      const response = await fetch(uri);
+      const arrayBuffer = await response.arrayBuffer();
+      const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
 
-      // Fallback timeout based on duration
-      const durationMs = (status as any).durationMillis ?? 5000;
-      const playbackDuration = durationMs / PITCH_RATE;
-      const timeoutId = setTimeout(() => {
-        console.log('[Player] Timeout fallback — finishing playback');
-        sound.unloadAsync().catch(() => {});
+      const source = audioContext.createBufferSource();
+      source.buffer = audioBuffer;
+      source.playbackRate.value = PITCH_RATE;
+      source.connect(audioContext.destination);
+      source.start(audioContext.currentTime);
+
+      const durationMs = (audioBuffer.duration / PITCH_RATE) * 1000;
+
+      timeoutRef.current = setTimeout(() => {
         finish();
-      }, playbackDuration + 1000);
-
-      sound.setOnPlaybackStatusUpdate((s: AVPlaybackStatus) => {
-        if (s.isLoaded && s.didJustFinish) {
-          clearTimeout(timeoutId);
-          sound.unloadAsync().catch(() => {});
-          finish();
-        }
-      });
+      }, durationMs + PLAYBACK_END_BUFFER_MS);
     } catch (error) {
-      console.error('Failed to play recording:', error);
+      if (__DEV__) console.error('Failed to play recording:', error);
       finish();
     }
-  }, [finish]);
+  }, [cleanup, finish]);
 
   return { playRecording };
 }

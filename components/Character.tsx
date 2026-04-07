@@ -1,17 +1,18 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Rive, { RiveRef, Fit } from 'rive-react-native';
-import type { AppState } from '../hooks/useVoiceDetection';
+
+import type { VoiceAppState } from '@/hooks/useVoiceDetection';
 
 type CharacterProps = {
-  appState: AppState;
+  appState: VoiceAppState;
 };
 
 const STATE_MACHINE_NAME = 'State Machine 1';
 
 export function Character({ appState }: CharacterProps) {
   const riveRef = useRef<RiveRef>(null);
-  const prevStateRef = useRef<AppState>('idle');
+  const prevStateRef = useRef<VoiceAppState>('idle');
 
   useEffect(() => {
     const ref = riveRef.current;
@@ -21,8 +22,6 @@ export function Character({ appState }: CharacterProps) {
     prevStateRef.current = appState;
 
     if (prevState === appState) return;
-
-    console.log('[Rive] Switching from', prevState, 'to', appState);
 
     switch (appState) {
       case 'idle':
@@ -37,8 +36,16 @@ export function Character({ appState }: CharacterProps) {
         ref.setInputState(STATE_MACHINE_NAME, 'Hear', false);
         ref.setInputState(STATE_MACHINE_NAME, 'Talk', true);
         break;
+      default: {
+        const _exhaustive: never = appState;
+        if (__DEV__) console.warn('[Rive] Unhandled state:', _exhaustive);
+      }
     }
   }, [appState]);
+
+  const handleStateChanged = useCallback((machine: string, state: string) => {
+    if (__DEV__) console.log('[Rive State]', machine, '->', state);
+  }, []);
 
   return (
     <View style={styles.container}>
@@ -49,9 +56,7 @@ export function Character({ appState }: CharacterProps) {
         fit={Fit.Contain}
         style={styles.rive}
         autoplay={true}
-        onStateChanged={(stateMachineName, stateName) => {
-          console.log('[Rive State]', stateMachineName, '->', stateName);
-        }}
+        onStateChanged={handleStateChanged}
       />
     </View>
   );

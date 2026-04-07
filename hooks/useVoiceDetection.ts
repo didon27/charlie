@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { METERING_THRESHOLD, SILENCE_DURATION } from '../constants/audio';
 
-export type AppState = 'idle' | 'listening' | 'playing';
+import { METERING_THRESHOLD, SILENCE_DURATION } from '@/constants/audio';
+
+export type VoiceAppState = 'idle' | 'listening' | 'playing';
 
 type UseVoiceDetectionProps = {
   metering: number;
@@ -14,7 +15,7 @@ export function useVoiceDetection({
   isRecording,
   onSilenceDetected,
 }: UseVoiceDetectionProps) {
-  const [appState, setAppState] = useState<AppState>('idle');
+  const [appState, setAppState] = useState<VoiceAppState>('idle');
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onSilenceDetectedRef = useRef(onSilenceDetected);
 
@@ -27,10 +28,6 @@ export function useVoiceDetection({
       clearTimeout(silenceTimerRef.current);
       silenceTimerRef.current = null;
     }
-  }, []);
-
-  const setPlaying = useCallback(() => {
-    setAppState('playing');
   }, []);
 
   const setIdle = useCallback(() => {
@@ -65,7 +62,6 @@ export function useVoiceDetection({
 
   return {
     appState,
-    setPlaying,
     setIdle,
   };
 }
