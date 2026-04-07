@@ -27,6 +27,9 @@ export function useAudioRecorder() {
         playsInSilentMode: true,
       });
 
+      // Small delay to let audio session fully switch
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
       await recorder.prepareToRecordAsync();
       recorder.record();
       isRecordingRef.current = true;

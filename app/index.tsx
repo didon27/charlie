@@ -21,8 +21,10 @@ export default function MainScreen() {
 
   const handlePlaybackFinished = useCallback(async () => {
     setIdle();
+    hasStartedRef.current = false;
     await startRecording();
-  }, []);
+    hasStartedRef.current = true;
+  }, [startRecording]);
 
   const { playRecording } = useAudioPlayer({
     onPlaybackFinished: handlePlaybackFinished,
@@ -128,6 +130,6 @@ export default function MainScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#1A1A2E',
+    backgroundColor: '#d6e2ea',
   },
 });

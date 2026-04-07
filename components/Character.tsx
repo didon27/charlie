@@ -26,13 +26,16 @@ export function Character({ appState }: CharacterProps) {
 
     switch (appState) {
       case 'idle':
-        ref.fireState(STATE_MACHINE_NAME, 'idle');
+        ref.setInputState(STATE_MACHINE_NAME, 'Hear', false);
+        ref.setInputState(STATE_MACHINE_NAME, 'Talk', false);
         break;
       case 'listening':
-        ref.fireState(STATE_MACHINE_NAME, 'Hear');
+        ref.setInputState(STATE_MACHINE_NAME, 'Hear', true);
+        ref.setInputState(STATE_MACHINE_NAME, 'Talk', false);
         break;
       case 'playing':
-        ref.fireState(STATE_MACHINE_NAME, 'Talk');
+        ref.setInputState(STATE_MACHINE_NAME, 'Hear', false);
+        ref.setInputState(STATE_MACHINE_NAME, 'Talk', true);
         break;
     }
   }, [appState]);

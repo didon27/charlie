@@ -1,8 +1,5 @@
-import { useCallback, useEffect, useRef } from 'react';
-import {
-  useAudioPlayer as useExpoAudioPlayer,
-  setAudioModeAsync,
-} from 'expo-audio';
+import { useCallback, useRef } from 'react';
+import { Audio, AVPlaybackStatus } from 'expo-av';
 import { PITCH_RATE } from '../constants/audio';
 
 type UseAudioPlayerProps = {
@@ -10,38 +7,55 @@ type UseAudioPlayerProps = {
 };
 
 export function useAudioPlayer({ onPlaybackFinished }: UseAudioPlayerProps) {
-  const player = useExpoAudioPlayer(null);
   const onFinishedRef = useRef(onPlaybackFinished);
   onFinishedRef.current = onPlaybackFinished;
+  const hasFinishedRef = useRef(false);
 
-  useEffect(() => {
-    if (!player) return;
-
-    const subscription = player.addListener('playbackStatusUpdate', (status) => {
-      if (status.playing === false && status.currentTime > 0 && status.currentTime >= (status.duration - 0.1)) {
-        onFinishedRef.current();
-      }
-    });
-
-    return () => subscription.remove();
-  }, [player]);
+  const finish = useCallback(() => {
+    if (hasFinishedRef.current) return;
+    hasFinishedRef.current = true;
+    onFinishedRef.current();
+  }, []);
 
   const playRecording = useCallback(async (uri: string) => {
+    hasFinishedRef.current = false;
+
     try {
-      await setAudioModeAsync({
-        allowsRecording: false,
-        playsInSilentMode: true,
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: false,
+        playsInSilentModeIOS: true,
       });
 
-      player.replace({ uri });
-      player.shouldCorrectPitch = false;
-      player.setPlaybackRate(PITCH_RATE);
-      player.play();
+      const { sound, status } = await Audio.Sound.createAsync(
+        { uri },
+        {
+          rate: PITCH_RATE,
+          shouldCorrectPitch: false,
+          shouldPlay: true,
+        },
+      );
+
+      // Fallback timeout based on duration
+      const durationMs = (status as any).durationMillis ?? 5000;
+      const playbackDuration = durationMs / PITCH_RATE;
+      const timeoutId = setTimeout(() => {
+        console.log('[Player] Timeout fallback — finishing playback');
+        sound.unloadAsync().catch(() => {});
+        finish();
+      }, playbackDuration + 1000);
+
+      sound.setOnPlaybackStatusUpdate((s: AVPlaybackStatus) => {
+        if (s.isLoaded && s.didJustFinish) {
+          clearTimeout(timeoutId);
+          sound.unloadAsync().catch(() => {});
+          finish();
+        }
+      });
     } catch (error) {
       console.error('Failed to play recording:', error);
-      onFinishedRef.current();
+      finish();
     }
-  }, [player]);
+  }, [finish]);
 
   return { playRecording };
 }
