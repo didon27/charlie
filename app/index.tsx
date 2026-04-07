@@ -1,6 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, AppState as RNAppState } from 'react-native';
-import { Audio } from 'expo-av';
+import {
+  getRecordingPermissionsAsync,
+  requestRecordingPermissionsAsync,
+} from 'expo-audio';
 import { Character } from '../components/Character';
 import { PermissionScreen } from '../components/PermissionScreen';
 import { useAudioRecorder } from '../hooks/useAudioRecorder';
@@ -11,6 +14,7 @@ type PermissionState = 'loading' | 'granted' | 'denied' | 'denied-no-ask';
 
 export default function MainScreen() {
   const [permission, setPermission] = useState<PermissionState>('loading');
+  const hasStartedRef = useRef(false);
 
   const { metering, isRecording, startRecording, stopRecording } =
     useAudioRecorder();
@@ -20,7 +24,7 @@ export default function MainScreen() {
     await startRecording();
   }, []);
 
-  const { playRecording, cleanup: cleanupPlayer } = useAudioPlayer({
+  const { playRecording } = useAudioPlayer({
     onPlaybackFinished: handlePlaybackFinished,
   });
 
@@ -34,17 +38,23 @@ export default function MainScreen() {
     }
   }, [stopRecording, playRecording, startRecording]);
 
-  const { appState, setPlaying, setIdle } = useVoiceDetection({
+  const { appState, setIdle } = useVoiceDetection({
     metering,
     isRecording,
     onSilenceDetected: handleSilenceDetected,
   });
 
+  const startRecordingOnce = useCallback(async () => {
+    if (hasStartedRef.current) return;
+    hasStartedRef.current = true;
+    await startRecording();
+  }, [startRecording]);
+
   const checkPermission = async () => {
-    const { status, canAskAgain } = await Audio.getPermissionsAsync();
+    const { status, canAskAgain } = await getRecordingPermissionsAsync();
     if (status === 'granted') {
       setPermission('granted');
-      await startRecording();
+      await startRecordingOnce();
     } else if (!canAskAgain) {
       setPermission('denied-no-ask');
     } else {
@@ -53,10 +63,10 @@ export default function MainScreen() {
   };
 
   const requestPermission = async () => {
-    const { status, canAskAgain } = await Audio.requestPermissionsAsync();
+    const { status, canAskAgain } = await requestRecordingPermissionsAsync();
     if (status === 'granted') {
       setPermission('granted');
-      await startRecording();
+      await startRecordingOnce();
     } else if (!canAskAgain) {
       setPermission('denied-no-ask');
     } else {
@@ -79,28 +89,21 @@ export default function MainScreen() {
     return () => subscription.remove();
   }, [permission]);
 
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      stopRecording();
-      cleanupPlayer();
-    };
-  }, []);
-
   // Handle app background/foreground for recording
   useEffect(() => {
     if (permission !== 'granted') return;
 
     const subscription = RNAppState.addEventListener('change', (nextState) => {
       if (nextState === 'background') {
+        hasStartedRef.current = false;
         stopRecording();
       } else if (nextState === 'active' && appState !== 'playing') {
         setIdle();
-        startRecording();
+        startRecordingOnce();
       }
     });
     return () => subscription.remove();
-  }, [permission, appState, stopRecording, startRecording, setIdle]);
+  }, [permission, appState, stopRecording, startRecordingOnce, setIdle]);
 
   if (permission === 'loading') {
     return <View style={styles.container} />;

@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "charlie-temp",
-    "slug": "charlie-temp",
+    "name": "charlie",
+    "slug": "charlie",
     "scheme": "charlie",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -15,7 +15,10 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.vvuston.charlie-temp"
+      "bundleIdentifier": "com.vvuston.charlie",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Allow Charlie to access microphone to record your voice and play it back."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -29,7 +32,13 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Charlie to access microphone to record your voice and play it back."
+        }
+      ]
     ]
   }
 }

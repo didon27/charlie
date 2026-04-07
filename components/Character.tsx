@@ -22,6 +22,8 @@ export function Character({ appState }: CharacterProps) {
 
     if (prevState === appState) return;
 
+    console.log('[Rive] Switching from', prevState, 'to', appState);
+
     switch (appState) {
       case 'idle':
         ref.fireState(STATE_MACHINE_NAME, 'idle');
@@ -44,6 +46,9 @@ export function Character({ appState }: CharacterProps) {
         fit={Fit.Contain}
         style={styles.rive}
         autoplay={true}
+        onStateChanged={(stateMachineName, stateName) => {
+          console.log('[Rive State]', stateMachineName, '->', stateName);
+        }}
       />
     </View>
   );
